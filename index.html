@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>まるばつゲーム</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<style>
+/*
+VOICE: なかよしの休み時間。やさしく、はずむ、こども向け
+IDEA: ノートのはしっこに書く〇×を、キャンディのおもちゃ箱にしたもの
+PICTURE: 3×3のぷっくりしたゲームばん。〇＝ピンクのまるちゃん、×＝水色のばってん（顔つき）
+COLOUR and TYPE: ミントのドット地、ピンク#ff7aa8、水色#4cb8ff、レモン#ffd84d。Zen Maru Gothic
+LAYOUT: 上に小さなタイトルとモード切りかえ、まん中に大きなばん、下にスコアとボタン
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#d9f5ec,#1d2a3a);--dot:light-dark(#c3ecdf,#24364a);
+--card:light-dark(#fffdf7,#2b3d55);--ink:light-dark(#4a3b52,#f6eefc);--soft:light-dark(#8d7a98,#b9a9c9);
+--pink:#ff7aa8;--pinkd:#e85a8c;--blue:#4cb8ff;--blued:#2b97e0;--lemon:#ffd84d;--cell:light-dark(#fff4f8,#33496a);--line:light-dark(#f3d6e2,#41597d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.55 "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;overflow-x:clip;
+background:var(--bg) radial-gradient(var(--dot) 18%,transparent 19%) 0 0/28px 28px}
+.wrap{max-width:560px;margin:0 auto;padding:18px max(4vw,14px) 32px;display:grid;gap:14px}
+h1{margin:4px 0 0;font-size:clamp(30px,8vw,44px);font-weight:900;line-height:1.05;text-align:center;letter-spacing:.02em}
+h1 .o{color:var(--pink)}h1 .x{color:var(--blue)}
+.panel{background:var(--card);border-radius:24px;padding:12px;box-shadow:0 6px 0 var(--line)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1 1 0;min-height:44px;border:0;border-radius:16px;background:var(--cell);color:var(--ink);font-family:inherit;font-weight:700;font-size:16px;cursor:pointer;padding:6px 8px;transition:transform .1s}
+.seg button[aria-pressed=true]{background:var(--lemon);color:#4a3b52;box-shadow:0 4px 0 #e6b92e}
+.seg button:active{transform:translateY(2px)}
+.row{display:grid;gap:8px}.lab{font-size:14px;color:var(--soft);font-weight:700;padding-left:4px}
+#cpuOpts{display:grid;gap:10px;margin-top:10px}#cpuOpts[hidden]{display:none}
+.msg{text-align:center;font-size:22px;font-weight:900;min-height:36px;display:flex;align-items:center;justify-content:center;gap:8px}
+.msg .chip{width:30px;height:30px}
+.board{position:relative;aspect-ratio:1;width:min(100%,460px);margin:0 auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:10px;padding:12px;height:auto;background:var(--card);border-radius:30px;box-shadow:0 8px 0 var(--line),0 14px 30px rgba(120,80,140,.15)}
+.cell{border:0;border-radius:20px;aspect-ratio:1;width:100%;height:100%;overflow:hidden;position:relative;background:var(--cell);cursor:pointer;padding:9%;display:grid;place-items:center;transition:transform .12s,background .2s}
+.cell:hover:not(:disabled){transform:scale(1.04)}
+.cell:disabled{cursor:default}
+.cell:focus-visible,.seg button:focus-visible,.btn:focus-visible{outline:4px solid var(--blue);outline-offset:2px}
+.cell.win{background:var(--lemon);animation:boing .6s ease infinite alternate}
+.cell svg{position:absolute;inset:12%;width:76%;height:76%;animation:pop .32s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{from{transform:scale(0) rotate(-30deg)}to{transform:scale(1)}}
+@keyframes boing{to{transform:scale(1.06)}}
+.score{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
+.score div{background:var(--cell);border-radius:18px;padding:8px 4px}
+.score b{display:block;font-size:30px;line-height:1.1}
+.score span{font-size:14px;color:var(--soft);font-weight:700}
+.score .p1 b{color:var(--pinkd)}.score .p2 b{color:var(--blued)}
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+.btn{flex:1 1 140px;min-height:52px;border:0;border-radius:20px;font-family:inherit;font-weight:900;font-size:18px;cursor:pointer;color:#fff;background:var(--pink);box-shadow:0 5px 0 var(--pinkd)}
+.btn.sub{background:var(--blue);box-shadow:0 5px 0 var(--blued)}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 var(--pinkd)}
+.btn:disabled{opacity:.45;cursor:default}
+.note{text-align:center;font-size:13px;color:var(--soft);margin:0}
+#fx{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.conf{position:absolute;top:-20px;width:12px;height:12px;border-radius:50%;animation:fall 1.8s linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <symbol id="maru" viewBox="0 0 100 100">
+   <circle cx="50" cy="54" r="40" fill="#e85a8c"/>
+   <circle cx="50" cy="50" r="40" fill="#ff7aa8"/>
+   <circle cx="50" cy="50" r="22" fill="#fff4f8"/>
+   <ellipse cx="34" cy="26" rx="10" ry="6" fill="#fff" opacity=".6" transform="rotate(-30 34 26)"/>
+   <circle cx="43" cy="48" r="3.4" fill="#4a3b52"/><circle cx="57" cy="48" r="3.4" fill="#4a3b52"/>
+   <path d="M45 55 q5 5 10 0" stroke="#4a3b52" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+   <circle cx="37" cy="56" r="3.5" fill="#ffb3cc"/><circle cx="63" cy="56" r="3.5" fill="#ffb3cc"/>
+  </symbol>
+  <symbol id="batsu" viewBox="0 0 100 100">
+   <g transform="translate(0 4)" stroke="#2b97e0" stroke-width="24" stroke-linecap="round"><path d="M20 20 L80 80 M80 20 L20 80"/></g>
+   <g stroke="#4cb8ff" stroke-width="24" stroke-linecap="round"><path d="M20 20 L80 80 M80 20 L20 80"/></g>
+   <path d="M18 18 L30 30" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".6"/>
+   <circle cx="50" cy="50" r="15" fill="#4cb8ff"/>
+   <circle cx="44" cy="48" r="3.2" fill="#24324a"/><circle cx="56" cy="48" r="3.2" fill="#24324a"/>
+   <path d="M46 55 q4 4 8 0" stroke="#24324a" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  </symbol>
+ </defs>
+</svg>
+<div id="fx"></div>
+<main class="wrap">
+ <h1><span class="o">まる</span>と<span class="x">ばつ</span>ゲーム</h1>
+
+ <section class="panel">
+  <div class="row">
+   <div class="seg" id="mode" role="group" aria-label="あそびかた">
+    <button data-v="pvp" aria-pressed="true">ふたりで たいせん</button>
+    <button data-v="cpu" aria-pressed="false">コンピュータと たいせん</button>
+   </div>
+  </div>
+  <div id="cpuOpts" hidden>
+   <div class="row"><span class="lab">レベル</span>
+    <div class="seg" id="level" role="group" aria-label="レベル">
+     <button data-v="1" aria-pressed="false">かんたん</button>
+     <button data-v="2" aria-pressed="true">ふつう</button>
+     <button data-v="3" aria-pressed="false">つよい</button>
+    </div>
+   </div>
+   <div class="row"><span class="lab">さきに うつのは？</span>
+    <div class="seg" id="first" role="group" aria-label="先攻">
+     <button data-v="me" aria-pressed="true">じぶん（〇）</button>
+     <button data-v="cpu" aria-pressed="false">コンピュータ（〇）</button>
+    </div>
+   </div>
+  </div>
+ </section>
+
+ <div class="msg" id="msg" aria-live="polite"></div>
+
+ <div class="board" id="board" role="grid" aria-label="ゲームばん"></div>
+
+ <div class="score">
+  <div class="p1"><b id="s1">0</b><span id="n1">〇の かち</span></div>
+  <div><b id="sd">0</b><span>ひきわけ</span></div>
+  <div class="p2"><b id="s2">0</b><span id="n2">×の かち</span></div>
+ </div>
+
+ <div class="btns">
+  <button class="btn" id="again">もういちど</button>
+  <button class="btn sub" id="undo">ひとつ もどす</button>
+ </div>
+ <p class="note">レベルやあそびかたを かえると、スコアは 0 から はじまります。</p>
+</main>
+
+<script>
+{
+const LINES=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const $=id=>document.getElementById(id);
+const boardEl=$('board'),msgEl=$('msg');
+let st={mode:'pvp',level:2,first:'me'};
+let b=Array(9).fill(null),turn='O',over=false,hist=[],busy=false,score={O:0,X:0,D:0},timer=null;
+try{const s=JSON.parse(localStorage.getItem('marubatsu-set')||'null');if(s)st={...st,...s}}catch(e){}
+
+const chip=p=>`<svg class="chip" aria-hidden="true"><use href="#${p==='O'?'maru':'batsu'}"/></svg>`;
+const cpuMark=()=>st.first==='me'?'X':'O';
+const isCpuTurn=()=>st.mode==='cpu'&&turn===cpuMark()&&!over;
+const winner=a=>{for(const l of LINES){const[x,y,z]=l;if(a[x]&&a[x]===a[y]&&a[x]===a[z])return{p:a[x],l}}return a.every(Boolean)?{p:'D'}:null};
+
+function label(p){
+ if(st.mode==='pvp')return p==='O'?'〇さん':'×さん';
+ return p===cpuMark()?'コンピュータ':'あなた';
+}
+function render(win){
+ boardEl.innerHTML=b.map((v,i)=>`<button class="cell${win&&win.l&&win.l.includes(i)?' win':''}" data-i="${i}" role="gridcell" aria-label="${Math.floor(i/3)+1}だんめ ${i%3+1}れつめ ${v?(v==='O'?'まる':'ばつ'):'あき'}" ${v||over||busy?'disabled':''}>${v?`<svg aria-hidden="true"><use href="#${v==='O'?'maru':'batsu'}"/></svg>`:''}</button>`).join('');
+ $('s1').textContent=score.O;$('s2').textContent=score.X;$('sd').textContent=score.D;
+ $('n1').textContent=label('O')+'の かち';$('n2').textContent=label('X')+'の かち';
+ if(win){
+  msgEl.innerHTML=win.p==='D'?'ひきわけ！ なかよし だね':(st.mode==='cpu'&&win.p===cpuMark()?chip(win.p)+'コンピュータの かち！ もういっかい！':chip(win.p)+label(win.p)+'の かち！ やったね！');
+ }else if(busy){msgEl.innerHTML=chip(turn)+'コンピュータが かんがえ中…';}
+ else msgEl.innerHTML=chip(turn)+label(turn)+'の ばん';
+ $('undo').disabled=!hist.length||busy;
+}
+function sound(f){
+ try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;sound.c=sound.c||new C();const c=sound.c,o=c.createOscillator(),g=c.createGain();
+ o.type='sine';o.frequency.setValueAtTime(f,c.currentTime);o.frequency.exponentialRampToValueAtTime(f*1.5,c.currentTime+.12);
+ g.gain.setValueAtTime(.18,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.25);o.connect(g).connect(c.destination);o.start();o.stop(c.currentTime+.26)}catch(e){}
+}
+function confetti(){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const fx=$('fx'),cols=['#ff7aa8','#4cb8ff','#ffd84d','#7be0b5','#c9a2ff'];
+ for(let i=0;i<40;i++){const d=document.createElement('i');d.className='conf';d.style.left=Math.random()*100+'vw';d.style.background=cols[i%5];d.style.animationDelay=Math.random()*.6+'s';d.style.borderRadius=i%2?'50%':'3px';fx.appendChild(d);setTimeout(()=>d.remove(),2600)}
+}
+function play(i){
+ if(b[i]||over)return;
+ hist.push({b:b.slice(),turn});
+ b[i]=turn;sound(turn==='O'?520:660);
+ const w=winner(b);
+ if(w){over=true;score[w.p]++;if(w.p!=='D'&&!(st.mode==='cpu'&&w.p===cpuMark())){confetti();setTimeout(()=>sound(880),150)}render(w);return}
+ turn=turn==='O'?'X':'O';
+ if(isCpuTurn()){busy=true;render();timer=setTimeout(cpuMove,550)}else render();
+}
+function minimax(a,p,me,depth){
+ const w=winner(a);
+ if(w)return w.p==='D'?0:(w.p===me?10-depth:depth-10);
+ let best=p===me?-99:99;
+ for(let i=0;i<9;i++)if(!a[i]){a[i]=p;const s=minimax(a,p==='O'?'X':'O',me,depth+1);a[i]=null;best=p===me?Math.max(best,s):Math.min(best,s)}
+ return best;
+}
+function findLine(p){for(const l of LINES){const v=l.map(i=>b[i]);if(v.filter(x=>x===p).length===2&&v.includes(null))return l[v.indexOf(null)]}return -1}
+function cpuMove(){
+ busy=false;timer=null;
+ const me=cpuMark(),you=me==='O'?'X':'O',empty=b.map((v,i)=>v?-1:i).filter(i=>i>=0);
+ const rnd=()=>empty[Math.floor(Math.random()*empty.length)];
+ let pick=-1;
+ if(st.level==1){pick=Math.random()<.3?findLine(me):-1;if(pick<0)pick=rnd();}
+ else if(st.level==2){
+  pick=findLine(me);
+  if(pick<0&&Math.random()<.85)pick=findLine(you);
+  if(pick<0&&!b[4]&&Math.random()<.6)pick=4;
+  if(pick<0)pick=rnd();
+ }else{
+  let best=-99,cands=[];
+  for(const i of empty){b[i]=me;const s=minimax(b,you,me,0);b[i]=null;if(s>best){best=s;cands=[i]}else if(s===best)cands.push(i)}
+  pick=cands[Math.floor(Math.random()*cands.length)];
+ }
+ play(pick);
+}
+function newGame(){
+ clearTimeout(timer);timer=null;busy=false;
+ b=Array(9).fill(null);turn='O';over=false;hist=[];
+ if(isCpuTurn()){busy=true;render();timer=setTimeout(cpuMove,600)}else render();
+}
+function undo(){
+ if(!hist.length||busy)return;
+ if(over){const w=winner(b);if(w)score[w.p]--;}
+ over=false;
+ let h=hist.pop();
+ if(st.mode==='cpu'&&h.turn===cpuMark()&&hist.length)h=hist.pop();
+ if(st.mode==='cpu'&&h.turn===cpuMark()){newGame();return}
+ b=h.b;turn=h.turn;render();
+}
+function setSeg(id,key,val){
+ for(const x of $(id).querySelectorAll('button'))x.setAttribute('aria-pressed',String(x.dataset.v==String(val)));
+}
+function applySet(){
+ setSeg('mode','mode',st.mode);setSeg('level','level',st.level);setSeg('first','first',st.first);
+ $('cpuOpts').hidden=st.mode!=='cpu';
+ try{localStorage.setItem('marubatsu-set',JSON.stringify(st))}catch(e){}
+}
+function bindSeg(id,key,num){
+ $(id).addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+  const v=num?Number(t.dataset.v):t.dataset.v;if(st[key]===v)return;st[key]=v;score={O:0,X:0,D:0};applySet();newGame()});
+}
+bindSeg('mode','mode');bindSeg('level','level',true);bindSeg('first','first');
+boardEl.addEventListener('click',e=>{const c=e.target.closest('.cell');if(!c||busy||isCpuTurn())return;play(Number(c.dataset.i))});
+$('again').addEventListener('click',newGame);
+$('undo').addEventListener('click',undo);
+applySet();newGame();
+}
+</script>
+</body>
+</html>
